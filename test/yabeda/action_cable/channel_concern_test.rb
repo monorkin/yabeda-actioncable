@@ -30,18 +30,22 @@ class Yabeda::ActionCable::ChannelConcernTest < ActionCable::Channel::TestCase
       end
     end
 
-    Object.const_set(:Coax, fake_coax)
-    subscribe
-    assert subscription.confirmed?
-    assert_no_streams
+    inline_pubsub = ActionCable::SubscriptionAdapter::Inline.new(ActionCable.server)
 
-    collected = Queue.new
-    Yabeda::ActionCable.stub(:collect_measurment, ->(payload) { collected << payload }) do
-      ActionCable.server.pubsub.broadcast(
-        Yabeda::ActionCable.stream_name,
-        ActiveSupport::JSON.encode(sent_at: 123.45)
-      )
-      refute_nil collected.pop(timeout: 2)
+    Object.const_set(:Coax, fake_coax)
+    ActionCable.server.stub(:pubsub, inline_pubsub) do
+      subscribe
+      assert subscription.confirmed?
+      assert_no_streams
+
+      collected = nil
+      Yabeda::ActionCable.stub(:collect_measurment, ->(payload) { collected = payload }) do
+        inline_pubsub.broadcast(
+          Yabeda::ActionCable.stream_name,
+          ActiveSupport::JSON.encode(sent_at: 123.45)
+        )
+      end
+      refute_nil collected
     end
   ensure
     Yabeda::ActionCable.reset!
