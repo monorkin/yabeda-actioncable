@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+## [0.3.0](https://github.com/monorkin/yabeda-actioncable/releases/tag/v0.3.0) - 2026-12-15
+- Add compatibility with [Coax](https://github.com/basecamp/coax): preserve channel hibernation via a single pubsub subscription, read active connections from `Coax.stats`, and handle both String and Hash measurement payloads
+
 ## [0.2.2](https://github.com/monorkin/yabeda-actioncable/releases/tag/v0.2.2) - 2025-03-19
 - Fix crash when [Yabeda::Rails](https://github.com/yabeda-rb/yabeda-rails) is also present in the application
 
