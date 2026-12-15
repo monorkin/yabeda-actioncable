@@ -20,6 +20,8 @@ module Yabeda
       def collect_measurment(payload)
         return if on_cooldown?
 
+        payload = ActiveSupport::JSON.decode(payload) if payload.is_a?(String)
+
         run_unless_already_running do
           self.last_collected_at = Time.now
 
@@ -54,8 +56,16 @@ module Yabeda
         def measure_connection_count
           Yabeda.actioncable.connection_count.set(
             Yabeda::ActionCable.config.tags_for(:connection_count),
-            ::ActionCable.server.connections.length
+            current_connection_count
           )
+        end
+
+        def current_connection_count
+          if Yabeda::ActionCable.coax_enabled?
+            ::Coax.stats[:active_connections].to_i
+          else
+            ::ActionCable.server.connections.length
+          end
         end
 
         def measure_pubsub_latency(payload)

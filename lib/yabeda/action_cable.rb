@@ -40,6 +40,27 @@ module Yabeda
         measurment_collector.collect_measurment(payload)
       end
 
+      def coax_enabled?
+        defined?(::Coax) && ::Coax.respond_to?(:configuration) && ::Coax.configuration.enabled
+      end
+
+      def ensure_pubsub_subscription!
+        pubsub = ::ActionCable.server.pubsub
+        return if @pubsub_subscription && @pubsub_adapter.equal?(pubsub)
+
+        MUTEX.synchronize do
+          return if @pubsub_subscription && @pubsub_adapter.equal?(pubsub)
+
+          unsubscribe_pubsub!
+          callback = proc do |payload|
+            collect_measurment(payload)
+          end
+          pubsub.subscribe(stream_name, callback)
+          @pubsub_adapter = pubsub
+          @pubsub_subscription = callback
+        end
+      end
+
       def configure(&block)
         raise ArgumentError, "Block is required" unless block_given?
 
@@ -178,6 +199,16 @@ module Yabeda
         def unsubscribe!
           subscribers&.each { |subscriber| ActiveSupport::Notifications.unsubscribe(subscriber) }
           self.subscribers = []
+          unsubscribe_pubsub!
+        end
+
+        def unsubscribe_pubsub!
+          return unless @pubsub_subscription && @pubsub_adapter
+
+          @pubsub_adapter.unsubscribe(stream_name, @pubsub_subscription)
+        ensure
+          @pubsub_adapter = nil
+          @pubsub_subscription = nil
         end
 
         def subscirbed?
