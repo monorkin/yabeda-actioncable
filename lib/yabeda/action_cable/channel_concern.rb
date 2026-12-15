@@ -8,13 +8,17 @@ module Yabeda
 
       included do
         after_subscribe do
-          stream_from(
-            Yabeda::ActionCable.stream_name,
-            proc do |json|
-              payload = ActiveSupport::JSON.decode(json)
-              Yabeda::ActionCable.collect_measurment(payload)
-            end
-          )
+          if Yabeda::ActionCable.coax_enabled?
+            Yabeda::ActionCable.ensure_pubsub_subscription!
+          else
+            stream_from(
+              Yabeda::ActionCable.stream_name,
+              proc do |json|
+                payload = json.is_a?(String) ? ActiveSupport::JSON.decode(json) : json
+                Yabeda::ActionCable.collect_measurment(payload)
+              end
+            )
+          end
         end
       end
     end

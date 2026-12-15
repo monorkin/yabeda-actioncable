@@ -56,6 +56,33 @@ class Yabeda::ActionCable::MeasurmentCollectorTest < Minitest::Test
     end
   end
 
+  def test_that_collect_measurment_reads_coax_connection_count_and_accepts_json_strings
+    fake_coax = Module.new do
+      def self.configuration
+        Struct.new(:enabled).new(true)
+      end
+
+      def self.stats
+        { active_connections: 128 }
+      end
+    end
+
+    Object.const_set(:Coax, fake_coax)
+
+    travel_to Time.new(2025, 3, 17, 12, 0, 0) do
+      latency = 0.07
+      json_payload = ActiveSupport::JSON.encode(sent_at: Time.now.to_f - latency)
+
+      assert_yabeda_gauge_updated "actioncable.connection_count", 128 do
+        assert_yabeda_histogram_measured "actioncable.pubsub_latency", latency, delta: 0.01 do
+          @measurment_collector.collect_measurment(json_payload)
+        end
+      end
+    end
+  ensure
+    Object.send(:remove_const, :Coax) if Object.const_defined?(:Coax)
+  end
+
   # Needed for ActionCable::TestHelper to work
   def _assert_nothing_raised_or_warn(_assertion)
     yield
